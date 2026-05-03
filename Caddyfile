@@ -1,0 +1,18 @@
+# Hermes Session Viewer
+# Serve on localhost:8080
+# Change :8080 to your.domain.com for public access (Caddy auto-HTTPS)
+
+:8080 {
+	root * /srv
+	file_server
+	encode gzip
+
+	# Optional: basic auth (uncomment and set password with `caddy hash-password`)
+	# basicauth {
+	# 	admin $2a$14$...
+	# }
+
+	# CORS headers so you can fetch from anywhere if needed
+	header Access-Control-Allow-Origin "*"
+	header Access-Control-Allow-Methods "GET, OPTIONS"
+}

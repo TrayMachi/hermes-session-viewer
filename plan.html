@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hermes Plan Viewer</title>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface-2: #1c2128;
+    --border: #30363d;
+    --text: #c9d1d9;
+    --text-dim: #8b949e;
+    --accent: #58a6ff;
+    --accent-2: #238636;
+    --code-bg: #1c1c1c;
+    --blockquote-border: #3fb950;
+    --heading: #e6edf3;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.65; }
+
+  header {
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+    position: sticky; top: 0; z-index: 100;
+  }
+  header h1 { margin: 0; font-size: 1.25rem; color: var(--accent); }
+  header .meta { color: var(--text-dim); font-size: 0.85rem; margin-left: auto; display: flex; gap: 0.75rem; align-items: center; }
+  header button {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 0.35rem 0.9rem;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.85rem;
+  }
+  header button:hover { border-color: var(--accent); }
+  header button.primary { background: var(--accent-2); border-color: var(--accent-2); color: #fff; }
+  header button.primary:hover { opacity: 0.9; }
+
+  main { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+  .empty { text-align: center; color: var(--text-dim); margin-top: 4rem; }
+  .error { text-align: center; color: #f85149; margin-top: 4rem; }
+  .loading { text-align: center; color: var(--text-dim); margin-top: 4rem; }
+
+  /* Markdown styles */
+  .markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4 {
+    color: var(--heading);
+    margin-top: 2rem; margin-bottom: 1rem;
+    font-weight: 600;
+  }
+  .markdown-body h1 { font-size: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; margin-top: 0; }
+  .markdown-body h2 { font-size: 1.5rem; border-bottom: 1px solid var(--border); padding-bottom: 0.3rem; }
+  .markdown-body h3 { font-size: 1.25rem; }
+  .markdown-body p { margin: 0.75rem 0; }
+  .markdown-body a { color: var(--accent); text-decoration: none; }
+  .markdown-body a:hover { text-decoration: underline; }
+  .markdown-body ul, .markdown-body ol { padding-left: 1.5rem; margin: 0.75rem 0; }
+  .markdown-body li { margin: 0.3rem 0; }
+  .markdown-body code {
+    background: var(--surface-2);
+    padding: 0.15rem 0.4rem;
+    border-radius: 4px;
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.9em;
+    color: #e6edf3;
+  }
+  .markdown-body pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    overflow-x: auto;
+    margin: 1rem 0;
+  }
+  .markdown-body pre code {
+    background: transparent;
+    padding: 0;
+    font-size: 0.85rem;
+    line-height: 1.5;
+  }
+  .markdown-body blockquote {
+    border-left: 4px solid var(--blockquote-border);
+    margin: 1rem 0;
+    padding: 0.5rem 1rem;
+    color: var(--text-dim);
+    background: var(--surface);
+    border-radius: 0 8px 8px 0;
+  }
+  .markdown-body table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 1rem 0;
+    font-size: 0.9rem;
+  }
+  .markdown-body th, .markdown-body td {
+    border: 1px solid var(--border);
+    padding: 0.5rem 0.75rem;
+    text-align: left;
+  }
+  .markdown-body th {
+    background: var(--surface);
+    font-weight: 600;
+  }
+  .markdown-body tr:nth-child(even) { background: rgba(255,255,255,0.02); }
+  .markdown-body hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+  .markdown-body img { max-width: 100%; border-radius: 8px; }
+
+  /* Mermaid */
+  .mermaid {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin: 1.5rem 0;
+    display: flex; justify-content: center;
+    overflow-x: auto;
+  }
+
+  /* Copy toast */
+  #toast {
+    position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%) translateY(100px);
+    background: var(--accent-2); color: #fff;
+    padding: 0.6rem 1.2rem; border-radius: 8px;
+    font-size: 0.9rem; opacity: 0; transition: all 0.3s ease;
+    z-index: 200; pointer-events: none;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 600px) {
+    header { flex-direction: column; align-items: flex-start; }
+    main { padding: 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📋 Plan Viewer</h1>
+  <div class="meta">
+    <span id="status">Loading plan...</span>
+    <button onclick="copyPlan()">Copy Markdown</button>
+    <button onclick="window.print()">Print</button>
+    <button class="primary" onclick="window.open('.', '_blank')">All Plans</button>
+  </div>
+</header>
+
+<main>
+  <div class="markdown-body" id="content"></div>
+</main>
+
+<div id="toast">Copied to clipboard!</div>
+
+<script>
+  mermaid.initialize({
+    startOnLoad: false,
+    theme: 'dark',
+    securityLevel: 'loose',
+    themeVariables: {
+      primaryColor: '#161b22',
+      primaryTextColor: '#c9d1d9',
+      primaryBorderColor: '#30363d',
+      lineColor: '#8b949e',
+      secondaryColor: '#1c2128',
+      tertiaryColor: '#0d1117',
+      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
+    }
+  });
+
+  const params = new URLSearchParams(window.location.search);
+  const sessionId = params.get('session');
+  const planId = params.get('plan');
+  const targetFile = planId ? `plans/${planId}.md` : (sessionId ? `plans/${sessionId}.md` : null);
+  const status = document.getElementById('status');
+  const content = document.getElementById('content');
+
+  let rawMarkdown = '';
+
+  async function loadPlan() {
+    if (!targetFile) {
+      content.innerHTML = '<div class="error">Missing <code>?session=ID</code> or <code>?plan=ID</code> parameter.</div>';
+      status.textContent = 'No plan ID';
+      return;
+    }
+
+    try {
+      const res = await fetch(targetFile, { cache: 'no-store' });
+      if (!res.ok) throw new Error(res.status + ' ' + res.statusText);
+      rawMarkdown = await res.text();
+
+      // Parse markdown
+      const html = marked.parse(rawMarkdown);
+      content.innerHTML = html;
+
+      // Render mermaid diagrams
+      const diagrams = content.querySelectorAll('.language-mermaid, .mermaid');
+      diagrams.forEach((el, i) => {
+        const diagramId = 'mermaid-' + i;
+        const graphDefinition = el.textContent;
+        const container = document.createElement('div');
+        container.className = 'mermaid';
+        container.id = diagramId;
+        el.parentNode.replaceWith(container);
+
+        mermaid.render(diagramId + '-svg', graphDefinition).then(({ svg }) => {
+          container.innerHTML = svg;
+        }).catch(err => {
+          container.innerHTML = '<pre style="color:#f85149">Mermaid error: ' + escapeHtml(err.message) + '</pre>';
+        });
+      });
+
+      // Update page title from first h1
+      const h1 = content.querySelector('h1');
+      if (h1) document.title = h1.textContent + ' | Hermes Plan';
+      status.textContent = targetFile;
+    } catch (err) {
+      content.innerHTML = '<div class="error">Failed to load plan:<br>' + escapeHtml(err.message) + '</div>';
+      status.textContent = 'Error';
+    }
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  async function copyPlan() {
+    if (!rawMarkdown) return;
+    try {
+      await navigator.clipboard.writeText(rawMarkdown);
+      showToast('Copied to clipboard!');
+    } catch (e) {
+      showToast('Copy failed — select and copy manually');
+    }
+  }
+
+  function showToast(msg) {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 2000);
+  }
+
+  loadPlan();
+</script>
+
+</body>
+</html>
